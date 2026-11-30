@@ -1,0 +1,41 @@
+# 在 GitHub 的 Windows 主機上自動編譯、測試、打包。
+# 推送(push)或開 Pull Request 時會自動執行,也可以在 Actions 頁面手動執行。
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build x64
+        run: |
+          cmake -S . -B build64 -A x64
+          cmake --build build64 --config Release
+
+      - name: Build x86
+        run: |
+          cmake -S . -B build32 -A Win32
+          cmake --build build32 --config Release
+
+      - name: Test engine
+        run: |
+          .\build64\Release\test_engine.exe data
+          .\build64\Release\test_update.exe
+
+      - name: Package (portable zip, and Setup.exe if Inno Setup is available)
+        run: .\package.bat
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CangjieIME
+          path: |
+            dist/CangjieIME-portable.zip
+            dist/CangjieIME-Setup.exe
+          if-no-files-found: warn

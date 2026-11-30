@@ -1,0 +1,40 @@
+﻿醬倉頡 版權宣告
+================================
+
+Copyright (c) 2026 醬倉頡 作者
+
+這是免費軟體。
+任何人、組織或公司,都可以免費使用本軟體(包含商業用途),
+也可以複製、修改與散布,不需付費,也不需事先取得許可。
+
+唯一的條件:散布本軟體或其修改版本時,請保留本版權宣告與 LICENSE 檔案。
+程式碼依 MIT 授權條款釋出,授權全文見 LICENSE。
+
+免責聲明:本軟體依「現狀」提供,不附帶任何明示或默示的保證;
+作者不對使用本軟體所造成的任何損失負責。
+
+
+第三方資料與元件
+--------------------------------
+
+1. 五代倉頡碼表 (data\cangjie5.txt)
+   轉自 rime-cangjie(五倉世紀碼表):https://github.com/rime/rime-cangjie
+   該專案 LICENSE 為 GNU LGPL 3.0,碼表檔頭另標示 GPL。保留原授權。
+
+2. 三代倉頡碼表 (data\cangjie3.txt)
+   來源:倉頡之友(chinesecj.com),作者 Roy Hiu-yeung Chan。
+   轉自 ibus-table-chinese 專案整理的版本:
+   https://github.com/mike-fabian/ibus-table-chinese (tables/cangjie/cangjie3.txt)
+   原碼表檔頭的授權為 "Freely redistributable without restriction"(可無限制自由散布)。
+   (ibus-table-chinese 專案的程式碼本身另有其授權,但不涵蓋這份碼表檔頭所聲明的條款;
+   本專案只使用這份碼表資料。)
+
+3. 詞頻資料 (data\phrases.txt)
+   轉自 rime-essay(八股文):https://github.com/rime/rime-essay
+   授權為 GNU LGPL 3.0,全文見 data\LICENSE-DATA-LGPL-3.0.txt。
+
+   上述資料檔都是純文字,可自由取得、檢視、修改或替換成自己的資料;
+   它們不受上面 MIT 授權涵蓋,仍適用各自的原授權。
+
+4. 安裝程式使用 Inno Setup 製作;繁體中文語言檔來自 Inno Setup 官方原始碼庫。
+   https://jrsoftware.org/

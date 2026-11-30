@@ -1,0 +1,8 @@
+# 自動處理換行;批次檔與安裝腳本一定要 CRLF(cmd 才會正確執行)
+* text=auto
+*.bat text eol=crlf
+*.iss text eol=crlf
+*.rc text eol=crlf
+# 資料檔固定 LF
+data/*.txt text eol=lf
+*.ico binary

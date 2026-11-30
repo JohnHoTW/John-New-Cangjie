@@ -1,0 +1,62 @@
+# 推送版本標籤(例如 v1.3.0)時,自動編譯、測試、打包,並建立 GitHub Release、上傳安裝檔。
+# 用法:  git tag v1.3.0   然後  git push origin v1.3.0
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write   # 建立 Release、上傳檔案需要
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 檢查標籤與原始碼裡的版本號一致
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = (Select-String -Path tsf/Version.h -Pattern 'JC_VERSION_NARROW "([^"]+)"').Matches[0].Groups[1].Value
+          $iss = (Select-String -Path packaging/CangjieIME.iss -Pattern '^AppVersion=(.+)$').Matches[0].Groups[1].Value.Trim()
+          Write-Host "tag=$tag  Version.h=$ver  iss=$iss"
+          if ($tag -ne "v$ver") { throw "標籤 $tag 與 tsf/Version.h 的版本 $ver 不一致,請先改版本號再重新打標籤。" }
+          if ($iss -ne $ver) { throw "packaging/CangjieIME.iss 的 AppVersion($iss)與 tsf/Version.h($ver)不一致。" }
+
+      - name: Build x64
+        run: |
+          cmake -S . -B build64 -A x64
+          cmake --build build64 --config Release
+
+      - name: Build x86
+        run: |
+          cmake -S . -B build32 -A Win32
+          cmake --build build32 --config Release
+
+      - name: Test
+        run: |
+          .\build64\Release\test_engine.exe data
+          .\build64\Release\test_update.exe
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Package
+        run: .\package.bat
+
+      - name: 確認安裝檔已產生
+        shell: pwsh
+        run: |
+          if (!(Test-Path dist/CangjieIME-Setup.exe)) { throw "沒有產生 dist/CangjieIME-Setup.exe(Inno Setup 編譯失敗?)" }
+          if (!(Test-Path dist/CangjieIME-portable.zip)) { throw "沒有產生 dist/CangjieIME-portable.zip" }
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/CangjieIME-Setup.exe
+            dist/CangjieIME-portable.zip
+          generate_release_notes: true
