@@ -46,5 +46,5 @@ if(WIN32)
     tsf/Globals.cpp
     tsf/CangjieIME.rc)
   target_compile_definitions(CangjieSettings PRIVATE UNICODE _UNICODE NOMINMAX)
-  target_link_libraries(CangjieSettings PRIVATE ole32 oleaut32 uuid user32 gdi32 advapi32 comctl32 shell32 winhttp)
+  target_link_libraries(CangjieSettings PRIVATE cj_engine ole32 oleaut32 uuid user32 gdi32 advapi32 comctl32 shell32 winhttp)
 endif()
