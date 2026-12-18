@@ -3,5 +3,5 @@
 // 免費軟體:任何人、組織、公司皆可免費使用、修改與散布。
 // 版本號: 發新版時改這裡,同時也要改 packaging/CangjieIME.iss 的 AppVersion 與 tsf/CangjieIME.rc 的 FILEVERSION
 #pragma once
-#define JC_VERSION_STR L"1.2.0"
-#define JC_VERSION_NARROW "1.2.0"
+#define JC_VERSION_STR L"1.3.0"
+#define JC_VERSION_NARROW "1.3.0"

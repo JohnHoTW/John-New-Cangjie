@@ -3,7 +3,7 @@
 [Setup]
 AppId={{7C1D2A58-3B0E-4E6B-9A57-5E0F6B1C9D42}
 AppName=醬倉頡
-AppVersion=1.2.0
+AppVersion=1.3.0
 AppPublisher=醬倉頡
 AppCopyright=Copyright (c) 2026 醬倉頡 作者(免費軟體,MIT 授權)
 InfoBeforeFile=..\NOTICE.txt
