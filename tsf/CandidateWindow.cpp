@@ -161,6 +161,11 @@ void CandidateWindow::Hide() {
     visible_ = false;
 }
 
+bool CandidateWindow::GetRect(RECT* out) const {
+    if (!hwnd_ || !visible_ || !out) return false;
+    return ::GetWindowRect(hwnd_, out) != FALSE;
+}
+
 LRESULT CALLBACK CandidateWindow::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     CandidateWindow* self = reinterpret_cast<CandidateWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     switch (msg) {

@@ -84,7 +84,7 @@ static int RunEnableDisable(bool enable) {
 // 設定視窗
 // ===========================================================================
 enum : int {
-    ID_DEFMODE = 101, ID_PUNCT, ID_TOGGLE, ID_PERPAGE, ID_SPACE, ID_SMART, ID_FONT, ID_FONTSIZE, ID_VERSION, ID_LEARN, ID_CLEARHIST, ID_UPDATE, ID_AUTOUPDATE,
+    ID_DEFMODE = 101, ID_PUNCT, ID_TOGGLE, ID_PERPAGE, ID_SPACE, ID_SMART, ID_FONT, ID_FONTSIZE, ID_VERSION, ID_LEARN, ID_CLEARHIST, ID_UPDATE, ID_AUTOUPDATE, ID_QUICKHINT,
     ID_OK = 201, ID_CANCEL, ID_APPLY, ID_RESET
 };
 
@@ -132,6 +132,7 @@ static void ToControls(HWND hwnd, const Settings& s) {
     SendDlgItemMessageW(hwnd, ID_SPACE, BM_SETCHECK, s.spaceCycles ? BST_CHECKED : BST_UNCHECKED, 0);
     SendDlgItemMessageW(hwnd, ID_SMART, BM_SETCHECK, s.smartRevise ? BST_CHECKED : BST_UNCHECKED, 0);
     SendDlgItemMessageW(hwnd, ID_LEARN, BM_SETCHECK, s.learnHistory ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendDlgItemMessageW(hwnd, ID_QUICKHINT, BM_SETCHECK, s.quickCodeHint ? BST_CHECKED : BST_UNCHECKED, 0);
     SendDlgItemMessageW(hwnd, ID_AUTOUPDATE, BM_SETCHECK, s.autoUpdateCheck ? BST_CHECKED : BST_UNCHECKED, 0);
     SetDlgItemTextW(hwnd, ID_FONT, s.fontName.c_str());
     SetDlgItemTextW(hwnd, ID_FONTSIZE, std::to_wstring(s.fontSize).c_str());
@@ -150,6 +151,7 @@ static Settings FromControls(HWND hwnd) {
     s.spaceCycles = SendDlgItemMessageW(hwnd, ID_SPACE, BM_GETCHECK, 0, 0) == BST_CHECKED;
     s.smartRevise = SendDlgItemMessageW(hwnd, ID_SMART, BM_GETCHECK, 0, 0) == BST_CHECKED;
     s.learnHistory = SendDlgItemMessageW(hwnd, ID_LEARN, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    s.quickCodeHint = SendDlgItemMessageW(hwnd, ID_QUICKHINT, BM_GETCHECK, 0, 0) == BST_CHECKED;
     s.autoUpdateCheck = SendDlgItemMessageW(hwnd, ID_AUTOUPDATE, BM_GETCHECK, 0, 0) == BST_CHECKED;
     wchar_t buf[128] = {0};
     GetDlgItemTextW(hwnd, ID_FONT, buf, 127);
@@ -205,7 +207,7 @@ static bool Apply(HWND hwnd) {
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_CREATE: {
-            Make(hwnd, L"BUTTON", L"一般", BS_GROUPBOX, 10, 8, 400, 144, 0);
+            Make(hwnd, L"BUTTON", L"一般", BS_GROUPBOX, 10, 8, 400, 174, 0);
             Make(hwnd, L"STATIC", L"倉頡版本:", 0, 26, 32, 130, 20, 0);
             MakeCombo(hwnd, 170, 28, 220, ID_VERSION, kVersions, 2, false);
             Make(hwnd, L"STATIC", L"預設輸入模式:", 0, 26, 62, 130, 20, 0);
@@ -213,34 +215,35 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             Make(hwnd, L"STATIC", L"標點符號:", 0, 26, 92, 130, 20, 0);
             MakeCombo(hwnd, 170, 88, 220, ID_PUNCT, kPuncts, 2, false);
             Make(hwnd, L"STATIC", L"簡易(只打首尾碼)請在 Windows 切換:按 Win+空白鍵,選「醬倉頡 簡易」", SS_LEFT, 26, 120, 370, 28, 0);
+            Make(hwnd, L"BUTTON", L"簡易模式顯示完整倉頡碼(方便記憶字根)", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 152, 370, 22, ID_QUICKHINT);
 
-            Make(hwnd, L"BUTTON", L"按鍵", BS_GROUPBOX, 10, 158, 400, 116, 0);
-            Make(hwnd, L"STATIC", L"中/英切換鍵:", 0, 26, 182, 130, 20, 0);
-            MakeCombo(hwnd, 170, 178, 220, ID_TOGGLE, kToggles, 4, false);
-            Make(hwnd, L"STATIC", L"每頁候選字數:", 0, 26, 212, 130, 20, 0);
-            MakeCombo(hwnd, 170, 208, 220, ID_PERPAGE, kPerPage, 3, false);
-            Make(hwnd, L"BUTTON", L"沒有待輸入碼時,空白鍵換下一個候選字", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 242, 370, 22, ID_SPACE);
+            Make(hwnd, L"BUTTON", L"按鍵", BS_GROUPBOX, 10, 188, 400, 116, 0);
+            Make(hwnd, L"STATIC", L"中/英切換鍵:", 0, 26, 212, 130, 20, 0);
+            MakeCombo(hwnd, 170, 208, 220, ID_TOGGLE, kToggles, 4, false);
+            Make(hwnd, L"STATIC", L"每頁候選字數:", 0, 26, 242, 130, 20, 0);
+            MakeCombo(hwnd, 170, 238, 220, ID_PERPAGE, kPerPage, 3, false);
+            Make(hwnd, L"BUTTON", L"沒有待輸入碼時,空白鍵換下一個候選字", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 272, 370, 22, ID_SPACE);
 
-            Make(hwnd, L"BUTTON", L"智慧選字與選字記錄", BS_GROUPBOX, 10, 280, 400, 88, 0);
-            Make(hwnd, L"BUTTON", L"後面的字回頭修正前面的字(關閉 = 傳統倉頡)", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 302, 370, 22, ID_SMART);
-            Make(hwnd, L"BUTTON", L"記住選字習慣(常選的字排在前面)", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 332, 255, 22, ID_LEARN);
-            Make(hwnd, L"BUTTON", L"清除記錄", BS_PUSHBUTTON | WS_TABSTOP, 292, 329, 106, 26, ID_CLEARHIST);
+            Make(hwnd, L"BUTTON", L"智慧選字與選字記錄", BS_GROUPBOX, 10, 310, 400, 88, 0);
+            Make(hwnd, L"BUTTON", L"後面的字回頭修正前面的字(關閉 = 傳統倉頡)", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 332, 370, 22, ID_SMART);
+            Make(hwnd, L"BUTTON", L"記住選字習慣(常選的字排在前面)", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 362, 255, 22, ID_LEARN);
+            Make(hwnd, L"BUTTON", L"清除記錄", BS_PUSHBUTTON | WS_TABSTOP, 292, 359, 106, 26, ID_CLEARHIST);
 
-            Make(hwnd, L"BUTTON", L"外觀", BS_GROUPBOX, 10, 374, 400, 54, 0);
-            Make(hwnd, L"STATIC", L"字型:", 0, 26, 398, 44, 20, 0);
-            MakeCombo(hwnd, 72, 394, 170, ID_FONT, kFonts, 5, true);
-            Make(hwnd, L"STATIC", L"大小(pt):", 0, 252, 398, 62, 20, 0);
-            MakeCombo(hwnd, 316, 394, 76, ID_FONTSIZE, kSizes, 7, true);
+            Make(hwnd, L"BUTTON", L"外觀", BS_GROUPBOX, 10, 404, 400, 54, 0);
+            Make(hwnd, L"STATIC", L"字型:", 0, 26, 428, 44, 20, 0);
+            MakeCombo(hwnd, 72, 424, 170, ID_FONT, kFonts, 5, true);
+            Make(hwnd, L"STATIC", L"大小(pt):", 0, 252, 428, 62, 20, 0);
+            MakeCombo(hwnd, 316, 424, 76, ID_FONTSIZE, kSizes, 7, true);
 
-            Make(hwnd, L"BUTTON", L"更新", BS_GROUPBOX, 10, 434, 400, 56, 0);
-            Make(hwnd, L"BUTTON", L"每週自動檢查一次更新", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 458, 255, 22, ID_AUTOUPDATE);
-            Make(hwnd, L"BUTTON", L"立即檢查更新", BS_PUSHBUTTON | WS_TABSTOP, 282, 454, 116, 26, ID_UPDATE);
+            Make(hwnd, L"BUTTON", L"更新", BS_GROUPBOX, 10, 464, 400, 56, 0);
+            Make(hwnd, L"BUTTON", L"每週自動檢查一次更新", BS_AUTOCHECKBOX | WS_TABSTOP, 26, 488, 255, 22, ID_AUTOUPDATE);
+            Make(hwnd, L"BUTTON", L"立即檢查更新", BS_PUSHBUTTON | WS_TABSTOP, 282, 484, 116, 26, ID_UPDATE);
 
-            Make(hwnd, L"BUTTON", L"還原預設值", BS_PUSHBUTTON | WS_TABSTOP, 10, 500, 100, 28, ID_RESET);
-            Make(hwnd, L"BUTTON", L"確定", BS_DEFPUSHBUTTON | WS_TABSTOP, 168, 500, 76, 28, ID_OK);
-            Make(hwnd, L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, 250, 500, 76, 28, ID_CANCEL);
-            Make(hwnd, L"BUTTON", L"套用", BS_PUSHBUTTON | WS_TABSTOP, 332, 500, 78, 28, ID_APPLY);
-            Make(hwnd, L"STATIC", L"醬倉頡 v" JC_VERSION_STR L"  Copyright (c) 2026 醬倉頡 作者\n免費軟體(MIT 授權),任何人、組織、公司皆可免費使用", SS_CENTER, 10, 536, 400, 38, 0);
+            Make(hwnd, L"BUTTON", L"還原預設值", BS_PUSHBUTTON | WS_TABSTOP, 10, 530, 100, 28, ID_RESET);
+            Make(hwnd, L"BUTTON", L"確定", BS_DEFPUSHBUTTON | WS_TABSTOP, 168, 530, 76, 28, ID_OK);
+            Make(hwnd, L"BUTTON", L"取消", BS_PUSHBUTTON | WS_TABSTOP, 250, 530, 76, 28, ID_CANCEL);
+            Make(hwnd, L"BUTTON", L"套用", BS_PUSHBUTTON | WS_TABSTOP, 332, 530, 78, 28, ID_APPLY);
+            Make(hwnd, L"STATIC", L"醬倉頡 v" JC_VERSION_STR L"  Copyright (c) 2026 醬倉頡 作者\n免費軟體(MIT 授權),任何人、組織、公司皆可免費使用", SS_CENTER, 10, 566, 400, 38, 0);
             ToControls(hwnd, LoadSettings());
             return 0;
         }
@@ -330,7 +333,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR cmdLine, int) {
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT rc = {0, 0, S(420), S(584)};
+    RECT rc = {0, 0, S(420), S(614)};
     AdjustWindowRect(&rc, style, FALSE);
     int w = rc.right - rc.left, h = rc.bottom - rc.top;
     int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2, y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;

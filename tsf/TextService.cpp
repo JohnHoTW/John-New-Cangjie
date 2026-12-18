@@ -171,6 +171,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD) 
     }
 
     m_candWin.Create();
+    m_hintWin.Create();
     RefreshProfileMode();   // 是「醬倉頡」還是「醬倉頡 簡易」
     AddLangBarItem();
     MaybeAutoCheckUpdate();
@@ -197,6 +198,7 @@ STDMETHODIMP TextService::Deactivate() {
     m_context.Reset();
     m_composer.Clear();
     m_candWin.Destroy();
+    m_hintWin.Destroy();
     RemoveLangBarItem();
 
     if (m_threadMgr) {
@@ -228,16 +230,20 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr*, ITfDocumentMgr*) {
     // 切到別的視窗/輸入框: 把還在打的字直接送出
     if (m_composition && m_context) {
         ComPtr<ITfContext> ctx = m_context;
-        CommitAll(ctx.Get(), L"");
+        CommitAll(ctx.Get(), L"", false);
     } else {
         m_composer.Clear();
         HideCandidateWindow();
+        HideCodeHintWindow();
     }
     return S_OK;
 }
 
 STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
-    if (!fForeground) HideCandidateWindow();
+    if (!fForeground) {
+        HideCandidateWindow();
+        HideCodeHintWindow();
+    }
     return S_OK;
 }
 
@@ -253,6 +259,7 @@ STDMETHODIMP TextService::OnCompositionTerminated(TfEditCookie, ITfComposition*)
     m_context.Reset();
     m_composer.Clear();
     HideCandidateWindow();
+    HideCodeHintWindow();
     return S_OK;
 }
 
@@ -329,7 +336,11 @@ TextService::Decision TextService::Decide(WPARAM vk) const {
         }
     }
 
-    if (!composing) return d;   // 沒在組字時,其餘按鍵一律通過
+    if (!composing) {
+        // 沒在組字但倉頡碼提示窗還在顯示時,按 Esc 關閉提示窗
+        if (vk == VK_ESCAPE && m_hintWin.IsVisible()) d.cmd = Cmd::DismissHint;
+        return d;
+    }
 
     // ---- 以下僅在組字中 ----
     switch (vk) {
@@ -429,8 +440,10 @@ std::wstring TextService::TakeTextAndRecord() {
 
 void TextService::ToggleEnglish(ITfContext* ctx) {
     if (Composing()) {
-        if (ctx) CommitAll(ctx, L"");
-        else { m_composer.Clear(); HideCandidateWindow(); }
+        if (ctx) CommitAll(ctx, L"", false);
+        else { m_composer.Clear(); HideCandidateWindow(); HideCodeHintWindow(); }
+    } else {
+        HideCodeHintWindow();
     }
     m_english = !m_english;
     if (m_langBarItem) m_langBarItem->Refresh();
@@ -442,8 +455,10 @@ int TextService::CurrentMode() const { return m_english ? 0 : (m_quick ? 2 : 1);
 // 系統匣選單: 切換中文 / 英文(簡易與倉頡由 Windows 鍵盤清單的兩個項目決定,不在這裡切換)
 void TextService::SelectMode(int mode) {
     if (Composing()) {
-        if (m_context) CommitAll(m_context.Get(), L"");
-        else { m_composer.Clear(); HideCandidateWindow(); }
+        if (m_context) CommitAll(m_context.Get(), L"", false);
+        else { m_composer.Clear(); HideCandidateWindow(); HideCodeHintWindow(); }
+    } else {
+        HideCodeHintWindow();
     }
     m_english = (mode == 0);
     if (m_langBarItem) m_langBarItem->Refresh();
@@ -453,8 +468,10 @@ void TextService::SelectMode(int mode) {
 void TextService::SetQuickMode(bool quick) {
     if (quick == m_quick) return;
     if (Composing()) {
-        if (m_context) CommitAll(m_context.Get(), L"");
-        else { m_composer.Clear(); HideCandidateWindow(); }
+        if (m_context) CommitAll(m_context.Get(), L"", false);
+        else { m_composer.Clear(); HideCandidateWindow(); HideCodeHintWindow(); }
+    } else {
+        HideCodeHintWindow();
     }
     m_quick = quick;
     m_composer.SetQuick(quick);
@@ -483,6 +500,8 @@ void TextService::ReloadSettings() {
         m_composer.SetHistory(nullptr);
     }
     m_candWin.SetFont(m_settings.fontName, m_settings.fontSize);
+    m_hintWin.SetFont(m_settings.fontName, m_settings.fontSize);
+    if (!m_settings.quickCodeHint) HideCodeHintWindow();
 }
 
 void TextService::OpenSettings() { RunSettingsExe(nullptr, true); }
@@ -659,12 +678,16 @@ void TextService::Execute(ITfContext* ctx, const Decision& d) {
             }
             std::wstring suffix = mapped ? std::wstring(mapped) : std::wstring(1, d.ch);
             if (Composing()) CommitAll(ctx, suffix);
-            else InsertTextNow(ctx, suffix);
+            else { HideCodeHintWindow(); InsertTextNow(ctx, suffix); }
             break;
         }
 
         case Cmd::CommitPass:
             CommitAll(ctx, L"");
+            break;
+
+        case Cmd::DismissHint:
+            HideCodeHintWindow();
             break;
 
         case Cmd::None:
@@ -765,44 +788,73 @@ void TextService::RefreshComposition(ITfContext* ctx) {
         return S_OK;
     });
 
-    if (FAILED(hr)) { HideCandidateWindow(); return; }
+    if (FAILED(hr)) { HideCandidateWindow(); HideCodeHintWindow(); return; }
     if (gotAnchor) { m_anchor = anchor; m_haveAnchor = true; }
     UpdateCandidateWindow();
+    if (!m_composer.Pending().empty()) {
+        HideCodeHintWindow();
+    } else if (m_composer.SlotCount() > 0) {
+        auto slots = m_composer.CurrentSlots();
+        size_t idx = std::min(m_composer.ActiveSlot(), slots.size() - 1);
+        ShowCodeHint(slots[idx]);
+    } else {
+        HideCodeHintWindow();
+    }
 }
 
-void TextService::CommitAll(ITfContext* ctx, const std::wstring& suffix) {
+void TextService::CommitAll(ITfContext* ctx, const std::wstring& suffix, bool showHint) {
     // 還沒按空白的碼: 能組成字就一起送出,否則丟掉
     if (!m_composer.Pending().empty()) m_composer.ConfirmPending();
     while (m_composer.PopLetter()) {}
+    bool hasHintSlot = false;
+    cj::Composer::SlotHint hintSlot;
+    if (showHint) {
+        auto slots = m_composer.CurrentSlots();
+        if (!slots.empty()) { hintSlot = slots.back(); hasHintSlot = true; }
+    }
     std::wstring text = TakeTextAndRecord() + suffix;
     HideCandidateWindow();
     ResetCandidatePage();
 
-    if (!ctx) { m_composition.Reset(); m_context.Reset(); return; }
+    if (!ctx) { m_composition.Reset(); m_context.Reset(); HideCodeHintWindow(); return; }
 
     if (!m_composition) {
         if (!text.empty()) InsertTextNow(ctx, text);
+        if (hasHintSlot) ShowCodeHint(hintSlot);
+        else HideCodeHintWindow();
         return;
     }
 
     ComPtr<ITfContext> pctx = m_context ? m_context : ComPtr<ITfContext>(ctx);
+    RECT anchor = m_anchor;
+    bool gotAnchor = false;
     RunEdit(pctx.Get(), [&](TfEditCookie ec) -> HRESULT {
         ComPtr<ITfRange> range;
         if (m_composition && SUCCEEDED(m_composition->GetRange(&range))) {
             range->SetText(ec, 0, text.c_str(), static_cast<LONG>(text.size()));
             ClearAttribute(ec, pctx.Get(), range.Get());
             MoveCaretToEnd(ec, pctx.Get(), range.Get());
+            ComPtr<ITfContextView> view;
+            if (SUCCEEDED(pctx->GetActiveView(&view)) && view) {
+                RECT rc = {0, 0, 0, 0};
+                BOOL clipped = FALSE;
+                if (SUCCEEDED(view->GetTextExt(ec, range.Get(), &rc, &clipped))) { anchor = rc; gotAnchor = true; }
+            }
             m_composition->EndComposition(ec);
         }
         return S_OK;
     });
     m_composition.Reset();
     m_context.Reset();
+    if (gotAnchor) { m_anchor = anchor; m_haveAnchor = true; }
+    if (hasHintSlot) ShowCodeHint(hintSlot);
+    else HideCodeHintWindow();
 }
 
 void TextService::CancelComposition(ITfContext* ctx) {
     m_composer.Clear();
     HideCandidateWindow();
+    HideCodeHintWindow();
     ResetCandidatePage();
     if (!m_composition) return;
     ComPtr<ITfContext> pctx = m_context ? m_context : ComPtr<ITfContext>(ctx);
@@ -842,6 +894,30 @@ void TextService::ResetCandidatePage() {
 }
 
 void TextService::HideCandidateWindow() { m_candWin.Hide(); }
+
+void TextService::HideCodeHintWindow() { m_hintWin.Hide(); }
+
+void TextService::ShowCodeHint(const cj::Composer::SlotHint& slot) {
+    if (!m_quick || !m_settings.quickCodeHint || !m_haveAnchor) {
+        HideCodeHintWindow();
+        return;
+    }
+    const cj::Dictionary& dict = GetDictionary();
+    std::string code = dict.LookupCode(slot.ch, m_settings.cangjieVersion, slot.typedCode);
+    if (code.empty()) {
+        HideCodeHintWindow();
+        return;
+    }
+    std::u32string rads = cj::Composer::Radicals(code);
+    if (rads.empty()) {
+        HideCodeHintWindow();
+        return;
+    }
+    std::vector<CodeHintWindow::Entry> entries = {{ToWide(std::u32string(1, slot.ch)), ToWide(rads)}};
+    RECT candRect = {};
+    const RECT* avoid = m_candWin.GetRect(&candRect) ? &candRect : nullptr;
+    m_hintWin.Show(m_anchor, avoid, entries);
+}
 
 void TextService::UpdateCandidateWindow() {
     if (!m_haveAnchor || m_composer.Empty()) { HideCandidateWindow(); return; }

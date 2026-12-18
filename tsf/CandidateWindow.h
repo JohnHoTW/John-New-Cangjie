@@ -23,6 +23,7 @@ public:
     void Show(const RECT& anchor, const std::vector<std::wstring>& items, int selected, int page, int pageCount);
     void Hide();
     bool IsVisible() const { return visible_; }
+    bool GetRect(RECT* out) const;
 
 private:
     static LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);

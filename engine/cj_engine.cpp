@@ -113,15 +113,17 @@ static bool ReadTable(const std::filesystem::path& path, std::vector<std::pair<s
 bool Dictionary::LoadCangjie3(const std::filesystem::path& cangjie3) {
     std::vector<std::pair<std::string, std::vector<char32_t>>> t;
     table3_.clear();
+    rev3_.clear();
     if (!ReadTable(cangjie3, &t)) return false;
     for (auto& e : t) table3_.push_back({e.first, std::move(e.second)});
     BuildQuick(table3_, &quick3_);
+    BuildReverse(table3_, &rev3_);
     return true;
 }
 
 bool Dictionary::Load(const std::filesystem::path& cangjie5, const std::filesystem::path& phrases) {
     loaded_ = false;
-    table_.clear(); words_.clear(); pool_.clear();
+    table_.clear(); rev5_.clear(); words_.clear(); pool_.clear();
 
     {
         std::vector<std::pair<std::string, std::vector<char32_t>>> t;
@@ -162,6 +164,7 @@ bool Dictionary::Load(const std::filesystem::path& cangjie5, const std::filesyst
     std::sort(charFreq_.begin(), charFreq_.end());
     if (totalCharFreq_ < 1) totalCharFreq_ = 1;
     BuildQuick(table_, &quick5_);
+    BuildReverse(table_, &rev5_);
     loaded_ = !table_.empty();
     return loaded_;
 }
@@ -225,6 +228,47 @@ const std::vector<char32_t>* Dictionary::Lookup(const std::string& code, int ver
                                [](const CodeEntry& e, const std::string& c) { return e.code < c; });
     if (it != t.end() && it->code == code) return &it->chars;
     return nullptr;
+}
+
+void Dictionary::BuildReverse(const std::vector<CodeEntry>& table, std::vector<ReverseEntry>* out) {
+    out->clear();
+    for (const auto& e : table) {
+        if (e.code.empty()) continue;
+        for (char32_t ch : e.chars) out->push_back({ch, e.code});
+    }
+    std::stable_sort(out->begin(), out->end(),
+                     [](const ReverseEntry& a, const ReverseEntry& b) { return a.ch < b.ch; });
+}
+
+std::string Dictionary::LookupCode(char32_t ch, int version, const std::string& quickHint) const {
+    const std::vector<ReverseEntry>& r = (version == 3 && !rev3_.empty()) ? rev3_ : rev5_;
+    auto first = std::lower_bound(r.begin(), r.end(), ch,
+                                  [](const ReverseEntry& e, char32_t c) { return e.ch < c; });
+    if (first == r.end() || first->ch != ch) return {};
+    auto last = std::upper_bound(first, r.end(), ch,
+                                 [](char32_t c, const ReverseEntry& e) { return c < e.ch; });
+
+    auto pickBest = [&](auto pred) -> const std::string* {
+        const std::string* best = nullptr;
+        for (auto it = first; it != last; ++it) {
+            if (!pred(it->code)) continue;
+            if (!best || it->code.size() < best->size()) best = &it->code;
+        }
+        return best;
+    };
+
+    if (quickHint.size() == 2) {
+        if (const std::string* m = pickBest([&](const std::string& c) {
+                return c.size() >= 2 && c.front() == quickHint[0] && c.back() == quickHint[1];
+            }))
+            return *m;
+    } else if (quickHint.size() == 1) {
+        if (const std::string* m = pickBest([&](const std::string& c) { return c == quickHint; })) return *m;
+        if (const std::string* m = pickBest([&](const std::string& c) { return !c.empty() && c.front() == quickHint[0]; }))
+            return *m;
+    }
+    const std::string* best = pickBest([](const std::string&) { return true; });
+    return best ? *best : std::string{};
 }
 
 uint32_t Dictionary::CharFreq(char32_t c) const {
@@ -410,6 +454,13 @@ void Composer::Clear() { slots_.clear(); pending_.clear(); active_ = 0; }
 std::u32string Composer::Text() const {
     std::u32string out;
     for (auto& s : slots_) out.push_back(s.cands[s.chosen]);
+    return out;
+}
+
+std::vector<Composer::SlotHint> Composer::CurrentSlots() const {
+    std::vector<SlotHint> out;
+    out.reserve(slots_.size());
+    for (const auto& s : slots_) out.push_back({s.cands[s.chosen], s.code});
     return out;
 }
 

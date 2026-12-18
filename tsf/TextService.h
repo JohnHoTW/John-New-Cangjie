@@ -5,6 +5,7 @@
 #pragma once
 #include "Globals.h"
 #include "CandidateWindow.h"
+#include "CodeHintWindow.h"
 #include "LangBarItem.h"
 #include "Settings.h"
 #include "../engine/cj_engine.h"
@@ -60,7 +61,7 @@ public:
 
 private:
     // ---- 按鍵判斷 ----
-    enum class Cmd { None, Letter, Space, Enter, Escape, Backspace, Digit, Left, Right, PageUp, PageDown, Punct, CommitPass };
+    enum class Cmd { None, Letter, Space, Enter, Escape, Backspace, Digit, Left, Right, PageUp, PageDown, Punct, CommitPass, DismissHint };
     struct Decision {
         Cmd cmd = Cmd::None;
         wchar_t ch = 0;        // Letter: 'a'..'y';Punct: 原始 ASCII 符號;Digit: 1..9
@@ -70,12 +71,14 @@ private:
 
     // ---- 動作 ----
     void Execute(ITfContext* ctx, const Decision& d);
-    void RefreshComposition(ITfContext* ctx);                       // 更新底線文字 + 候選窗
-    void CommitAll(ITfContext* ctx, const std::wstring& suffix);    // 送出整串(+ 後綴),結束組字
-    void CancelComposition(ITfContext* ctx);                        // 放棄整串
-    void InsertTextNow(ITfContext* ctx, const std::wstring& text);  // 沒有組字時直接插入文字
+    void RefreshComposition(ITfContext* ctx);                                          // 更新底線文字 + 候選窗
+    void CommitAll(ITfContext* ctx, const std::wstring& suffix, bool showHint = true); // 送出整串(+ 後綴),結束組字
+    void CancelComposition(ITfContext* ctx);                                           // 放棄整串
+    void InsertTextNow(ITfContext* ctx, const std::wstring& text);                     // 沒有組字時直接插入文字
     void UpdateCandidateWindow();
     void HideCandidateWindow();
+    void ShowCodeHint(const cj::Composer::SlotHint& slot);
+    void HideCodeHintWindow();
     void ResetCandidatePage();
     void ToggleEnglish(ITfContext* ctx);
     void TrackShiftDown(WPARAM vk, LPARAM lp);
@@ -113,6 +116,7 @@ private:
 
     cj::Composer m_composer;
     CandidateWindow m_candWin;
+    CodeHintWindow m_hintWin;
     RECT m_anchor;                // 組字串在螢幕上的位置(候選窗定位用)
     bool m_haveAnchor;
 

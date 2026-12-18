@@ -28,6 +28,7 @@ if(WIN32)
     tsf/Globals.cpp
     tsf/DisplayAttribute.cpp
     tsf/CandidateWindow.cpp
+    tsf/CodeHintWindow.cpp
     tsf/LangBarItem.cpp
     tsf/Settings.cpp
     tsf/HistoryStore.cpp

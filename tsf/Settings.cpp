@@ -30,6 +30,7 @@ Settings LoadSettings() {
     if (ReadDword(key, L"SpaceCycles", &v)) s.spaceCycles = v != 0;
     if (ReadDword(key, L"SmartRevise", &v)) s.smartRevise = v != 0;
     if (ReadDword(key, L"LearnHistory", &v)) s.learnHistory = v != 0;
+    if (ReadDword(key, L"QuickCodeHint", &v)) s.quickCodeHint = v != 0;
     if (ReadDword(key, L"AutoUpdateCheck", &v)) s.autoUpdateCheck = v != 0;
     if (ReadDword(key, L"FontSize", &v) && v >= 8 && v <= 48) s.fontSize = static_cast<int>(v);
     wchar_t font[64] = {0};
@@ -58,6 +59,7 @@ bool SaveSettings(const Settings& s) {
     ok &= WriteDword(key, L"SpaceCycles", s.spaceCycles);
     ok &= WriteDword(key, L"SmartRevise", s.smartRevise);
     ok &= WriteDword(key, L"LearnHistory", s.learnHistory);
+    ok &= WriteDword(key, L"QuickCodeHint", s.quickCodeHint);
     ok &= WriteDword(key, L"AutoUpdateCheck", s.autoUpdateCheck);
     ok &= WriteDword(key, L"FontSize", static_cast<DWORD>(s.fontSize));
     ok &= RegSetValueExW(key, L"FontName", 0, REG_SZ, reinterpret_cast<const BYTE*>(s.fontName.c_str()),

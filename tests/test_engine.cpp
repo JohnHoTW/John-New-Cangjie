@@ -317,6 +317,29 @@ int main(int argc, char** argv) {
               u8"簡易模式的選字記錄與倉頡分開記錄");
     }
 
+    std::printf(u8"[8] 反查完整倉頡碼(簡易模式提示用)\n");
+    {
+        CHECK(d.LookupCode(U'板', 5, "de") == "dhe", u8"五代反查「板」(簡易碼 de)-> dhe");
+        CHECK(U32ToUtf8(Composer::Radicals(d.LookupCode(U'板', 5, "de"))) == u8"木竹水", u8"「板」完整字根為 木竹水");
+        CHECK(d.LookupCode(U'橋', 5, "db") == "dhkb", u8"五代反查「橋」(簡易碼 db)-> dhkb");
+        CHECK(d.LookupCode(U'魂', 5, "mi") == "mihui", u8"五代反查「魂」-> mihui");
+        CHECK(d.LookupCode(U'魂', 3, "mi") == "mihi", u8"三代反查「魂」-> mihi");
+        CHECK(d.LookupCode(U'鱈', 5, "ns") == "nfmbs", u8"一字多碼時優先符合輸入的簡易首尾碼 ns -> nfmbs");
+        CHECK(d.LookupCode(U'鱈', 5, "nm") == "nfmbm", u8"一字多碼時優先符合輸入的簡易首尾碼 nm -> nfmbm");
+        CHECK(d.LookupCode(U'，', 5, "").empty(), u8"標點符號查無倉頡碼 -> 空字串");
+
+        Composer q(&d);
+        q.SetQuick(true);
+        for (char ch : std::string("de")) q.PushLetter(ch);
+        q.ConfirmPending();
+        for (char ch : std::string("db")) q.PushLetter(ch);
+        q.ConfirmPending();
+        auto slots = q.CurrentSlots();
+        CHECK(slots.size() == 2 && slots[0].ch == U'板' && slots[0].typedCode == "de" &&
+                  slots[1].ch == U'橋' && slots[1].typedCode == "db",
+              u8"CurrentSlots 反映智慧選字後的結果與簡易碼(板 de, 橋 db)");
+    }
+
     std::printf(g_fail ? u8"\n有 %d 項失敗\n" : u8"\n全部通過\n", g_fail);
     return g_fail ? 1 : 0;
 }

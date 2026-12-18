@@ -15,6 +15,7 @@ struct Settings {
     bool autoUpdateCheck = true;     // 每週自動檢查一次更新(有新版才提示)
     bool learnHistory = true;        // 記憶選字習慣: 手動選過的字,之後排在候選窗前面
     bool smartRevise = true;         // 智慧選字: 後面的字回頭修正前面的字
+    bool quickCodeHint = true;       // 簡易模式: 輸出時顯示完整倉頡字碼
     std::wstring fontName = L"Microsoft JhengHei UI";   // 候選窗字型
     int fontSize = 14;               // 候選窗字型大小(pt)
 

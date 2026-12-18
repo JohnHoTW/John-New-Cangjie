@@ -42,6 +42,10 @@ public:
     // 找不到回傳 nullptr。沒載入三代碼表時,version = 3 會退回使用五代。
     const std::vector<char32_t>* LookupQuick(const std::string& key, int version = 5) const;
 
+    // 反查某個字的完整倉頡碼(供簡易模式提示完整字碼用)。
+    // 若一字有多組碼,優先挑與 quickHint(剛打的簡易首尾碼)相符且最短的碼;找不到回傳空字串。
+    std::string LookupCode(char32_t ch, int version = 5, const std::string& quickHint = "") const;
+
     // ---- 詞庫(已排序的詞陣列)的存取,供 Composer 做前綴搜尋 ----
     size_t WordCount() const { return words_.size(); }
     size_t WordLen(size_t i) const { return words_[i].len; }
@@ -56,10 +60,13 @@ public:
 private:
     struct Word { uint32_t off; uint32_t freq; uint8_t len; };
     struct CodeEntry { std::string code; std::vector<char32_t> chars; };
+    struct ReverseEntry { char32_t ch; std::string code; };
     std::vector<CodeEntry> table_;    // 五代,依 code 排序
     std::vector<CodeEntry> table3_;   // 三代,依 code 排序
     std::vector<CodeEntry> quick5_, quick3_;   // 簡易(首尾碼)索引,依 key 排序
+    std::vector<ReverseEntry> rev5_, rev3_;    // 反查索引(字 -> 完整碼),依 ch 排序
     void BuildQuick(const std::vector<CodeEntry>& table, std::vector<CodeEntry>* out) const;
+    static void BuildReverse(const std::vector<CodeEntry>& table, std::vector<ReverseEntry>* out);
     std::vector<Word> words_;        // 依內容排序
     std::vector<char32_t> pool_;
     std::vector<std::pair<char32_t, uint32_t>> charFreq_;   // 依字排序
@@ -131,6 +138,8 @@ public:
     void Clear();
     std::u32string Text() const;             // 目前解碼結果(不含 pending)
     std::u32string TakeText();               // 取出文字並清空
+    struct SlotHint { char32_t ch; std::string typedCode; };
+    std::vector<SlotHint> CurrentSlots() const;   // 目前所有字槽的解碼結果與輸入碼(供簡易提示完整碼用)
 
     // ----- 作用中的字槽(候選窗顯示它的候選字) -----
     size_t ActiveSlot() const { return active_; }
